@@ -1,0 +1,10 @@
+# Godot import cache and editor metadata
+.godot/
+*.tmp
+
+# Exported builds
+build/
+
+# Python
+__pycache__/
+*.pyc

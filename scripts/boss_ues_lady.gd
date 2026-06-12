@@ -118,6 +118,13 @@ func _resolve_touch(p: Player) -> void:
 		p.take_damage()
 
 
+## Kicks and licks stagger her like a stomp — one hit, never a one-shot.
+func attacked(_from_pos: Vector2) -> void:
+	if bstate == BossState.DYING:
+		return
+	_take_hit(player)
+
+
 func _take_hit(_p: Player) -> void:
 	if _hit_cooldown > 0.0:
 		return

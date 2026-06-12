@@ -22,9 +22,9 @@ glorious **HAM** on the flagpole at the end of each level.
 
 | Power-up | Effect |
 |---|---|
-| 🦒 **Giraffe** | Taller, higher jumps, and absorbs one hit |
-| 🦎 **Lizard** | Climb walls and wall-jump; absorbs one hit |
-| 🍗 **HANGRY MODE** | 8 seconds of pure rage: destroy enemies on touch and smash breakable terrain |
+| 🦒 **Giraffe** | Taller, higher jumps, a long-legged KICK (attack button), and absorbs one hit |
+| 🦎 **Lizard** | Faster, climbs walls and wall-jumps, and LICKS (attack button): the tongue smacks enemies or latches onto surfaces and zips you to them; absorbs one hit |
+| 🍗 **HANGRY MODE** | One per level. Linny charges up DBZ-style ("I NEED FOOD!!!!"), then 8 seconds of pure rage: destroy enemies on touch and smash breakable terrain |
 
 ## Controls (gamepad-first)
 
@@ -33,6 +33,7 @@ glorious **HAM** on the flagpole at the end of each level.
 | Move | D-pad / left stick | A,D / arrows |
 | Jump (hold = higher) | A / Cross | Space or Z |
 | Run | X or B | Shift or X |
+| Attack (kick / lick, with a form) | Y / Triangle | C or F |
 | Climb (lizard, on walls) | up/down | W/S or up/down |
 | Pause | Start | Esc |
 

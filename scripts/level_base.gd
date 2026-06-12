@@ -58,15 +58,21 @@ func _ready() -> void:
 
 func _build_background() -> void:
 	var pb := ParallaxBackground.new()
+	pb.add_child(_parallax_layer(cfg.bg, 0.35))
+	if cfg.get("bg_near", "") != "":
+		pb.add_child(_parallax_layer(cfg.bg_near, 0.6))
+	add_child(pb)
+
+
+func _parallax_layer(tex_path: String, x_scale: float) -> ParallaxLayer:
 	var layer := ParallaxLayer.new()
-	layer.motion_scale = Vector2(0.35, 0.95)
+	layer.motion_scale = Vector2(x_scale, 0.95)
 	layer.motion_mirroring = Vector2(640, 0)
 	var sp := Sprite2D.new()
-	sp.texture = SpriteLib.tex(cfg.bg)
+	sp.texture = SpriteLib.tex(tex_path)
 	sp.centered = false
 	layer.add_child(sp)
-	pb.add_child(layer)
-	add_child(pb)
+	return layer
 
 
 func _make_tileset(layer_bits: int) -> TileSet:
@@ -269,6 +275,16 @@ func smash_around(world_pos: Vector2) -> void:
 				_breakable.erase_cell(cell)
 				GameState.add_score(10)
 				_debris(Vector2(cell.x * TILE + 8, cell.y * TILE + 8))
+
+
+## Erases the single breakable tile under `world_pos` (giraffe kick).
+func kick_smash(world_pos: Vector2) -> void:
+	var cell := _breakable.local_to_map(_breakable.to_local(world_pos))
+	if _breakable.get_cell_source_id(cell) == -1:
+		return
+	_breakable.erase_cell(cell)
+	GameState.add_score(10)
+	_debris(Vector2(cell.x * TILE + 8, cell.y * TILE + 8))
 
 
 func _debris(pos: Vector2) -> void:

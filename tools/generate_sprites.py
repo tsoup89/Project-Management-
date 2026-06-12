@@ -177,6 +177,76 @@ def lcg(seed):
         s = (s * 1103515245 + 12345) & 0x7FFFFFFF
         yield s
 
+# ---------------------------------------------------------------------------
+# Tiny pixel font (5 rows tall, variable width) for background signage
+# ---------------------------------------------------------------------------
+
+FONT = {
+    "A": ["010", "101", "111", "101", "101"],
+    "B": ["110", "101", "110", "101", "110"],
+    "C": ["011", "100", "100", "100", "011"],
+    "D": ["110", "101", "101", "101", "110"],
+    "E": ["111", "100", "110", "100", "111"],
+    "F": ["111", "100", "110", "100", "100"],
+    "G": ["011", "100", "101", "101", "011"],
+    "H": ["101", "101", "111", "101", "101"],
+    "I": ["111", "010", "010", "010", "111"],
+    "J": ["011", "001", "001", "101", "010"],
+    "K": ["101", "110", "100", "110", "101"],
+    "L": ["100", "100", "100", "100", "111"],
+    "M": ["10001", "11011", "10101", "10001", "10001"],
+    "N": ["1001", "1101", "1011", "1001", "1001"],
+    "O": ["010", "101", "101", "101", "010"],
+    "P": ["110", "101", "110", "100", "100"],
+    "Q": ["010", "101", "101", "010", "001"],
+    "R": ["110", "101", "110", "101", "101"],
+    "S": ["011", "100", "010", "001", "110"],
+    "T": ["111", "010", "010", "010", "010"],
+    "U": ["101", "101", "101", "101", "111"],
+    "V": ["101", "101", "101", "101", "010"],
+    "W": ["10001", "10001", "10101", "11011", "10001"],
+    "X": ["101", "101", "010", "101", "101"],
+    "Y": ["101", "101", "010", "010", "010"],
+    "Z": ["111", "001", "010", "100", "111"],
+    "0": ["010", "101", "101", "101", "010"],
+    "1": ["010", "110", "010", "010", "111"],
+    "2": ["110", "001", "010", "100", "111"],
+    "3": ["110", "001", "010", "001", "110"],
+    "4": ["101", "101", "111", "001", "001"],
+    "5": ["111", "100", "110", "001", "110"],
+    "6": ["011", "100", "110", "101", "010"],
+    "7": ["111", "001", "010", "010", "010"],
+    "8": ["010", "101", "010", "101", "010"],
+    "9": ["010", "101", "011", "001", "110"],
+    "'": ["1", "1", "0", "0", "0"],
+    "-": ["000", "000", "111", "000", "000"],
+    ".": ["0", "0", "0", "0", "1"],
+    "!": ["1", "1", "1", "0", "1"],
+    "&": ["010", "101", "010", "101", "011"],
+}
+
+
+def text_width(s, scale=1):
+    w = 0
+    for ch in s.upper():
+        w += (2 if ch == " " else len(FONT[ch][0])) + 1
+    return (w - 1) * scale
+
+
+def draw_text(cv, x, y, s, color, scale=1):
+    cx = x
+    for ch in s.upper():
+        if ch == " ":
+            cx += 3 * scale
+            continue
+        glyph = FONT[ch]
+        for gy, row in enumerate(glyph):
+            for gx, bit in enumerate(row):
+                if bit == "1":
+                    cv.rect(cx + gx * scale, y + gy * scale, scale, scale, color)
+        cx += (len(glyph[0]) + 1) * scale
+    return cx
+
 # ===========================================================================
 # LINNY  (16x24, frames: idle run1 run2 jump slide hurt)
 # Skinny pale girl, long near-black hair past shoulders, teal shirt,
@@ -376,6 +446,18 @@ GIRAFFE_JUMP = rep(GIRAFFE_IDLE, 32, [
     "................",
 ])
 
+# kick: back leg planted, front leg snapped out horizontally
+GIRAFFE_KICK = rep(GIRAFFE_IDLE, 32, [
+    "....oyy...ooo...",
+    "....oyy..oyyyo..",
+    "....oyy.oyyyyyo.",
+    "....oyy..ooooo..",
+    "....oyy.........",
+    "....oyy.........",
+    "....ooo.........",
+    "................",
+])
+
 # ===========================================================================
 # LINNY LIZARD (24x16, frames: idle run1 run2 jump climb1 climb2)
 # Green lizard, low + long, tail left, dark hair tuft, faces RIGHT.
@@ -435,6 +517,12 @@ LIZARD_CLIMB2 = rep(LIZARD_IDLE, 11, [
     "...................oo...",
     "....................oo..",
     "........................",
+])
+
+# lick: mouth open, tongue stub out front (the rest of the tongue is a
+# runtime Line2D drawn by player.gd)
+LIZARD_LICK = rep(LIZARD_IDLE, 7, [
+    ".oo......oooooogggggorrr",
 ])
 
 # ===========================================================================
@@ -1599,61 +1687,297 @@ def skyline_buildings(seed):
     return out
 
 
+def _sidewalk(cv, y=380):
+    """Sidewalk slabs + curb + asphalt from y down to 400."""
+    cv.rect(0, y, 640, 400 - y, SLATE)
+    cv.hline(0, y, 640, GRAY)
+    for x in range(0, 640, 22):
+        cv.vline(x, y + 1, 392 - y, DSLATE)
+    cv.hline(0, 393, 640, OUTLINE)
+    cv.rect(0, 394, 640, 6, DSLATE)
+
+
+def _fire_escape(cv, x, y0, y1, w=14):
+    """Zig-zag fire escape: landings, railings, diagonal stairs."""
+    step = 0
+    for y in range(y0, y1 - 12, 16):
+        cv.hline(x, y + 12, w, OUTLINE)
+        cv.hline(x, y + 8, w, DSLATE)
+        for bx in range(x, x + w, 4):
+            cv.vline(bx, y + 9, 3, DSLATE)
+        for i in range(10):
+            if step % 2 == 0:
+                cv.set(x + 2 + i, y + 12 - i, SLATE)
+            else:
+                cv.set(x + w - 3 - i, y + 12 - i, SLATE)
+        step += 1
+
+
+def _empire_state(cv, x):
+    """Distant Empire State Building silhouette with a red beacon."""
+    cv.rect(x, 130, 36, 270, NAVY)
+    cv.rect(x + 4, 96, 28, 36, NAVY)
+    cv.rect(x + 10, 68, 16, 28, NAVY)
+    cv.rect(x + 16, 42, 4, 26, DSLATE)
+    cv.set(x + 17, 40, RED)
+    rnd = lcg(58)
+    for wy in range(102, 250, 8):
+        for wx in range(x + 5, x + 31, 6):
+            if next(rnd) % 4 == 0:
+                cv.rect(wx, wy, 2, 3, YELLOW)
+
+
 def make_bg_bar():
+    """East Village at night: tenements, fire escapes, the neon names you
+    actually drink under. Street level sits at the bottom of the frame."""
     cv = Canvas(640, 400, OUTLINE)
-    # stars
     for i in range(70):
-        sx = (i * 89 + 17) % 640
-        sy = (i * 61 + 5) % 170
-        cv.set(sx, sy, WHITE)
+        cv.set((i * 89 + 17) % 640, (i * 61 + 5) % 120, WHITE)
+    # distant skyline
     rnd = lcg(2024)
     for (bx, bw, bh) in skyline_buildings(7):
-        top = 400 - bh
-        cv.rect(bx, top, bw, bh, NAVY)
+        top = 270 - bh // 2
+        cv.rect(bx, top, bw, 400 - top, NAVY)
         cv.hline(bx, top, bw, DSLATE)
-        # sparse lit windows
-        for wy in range(top + 6, 396, 10):
+        for wy in range(top + 6, 230, 10):
             for wx in range(bx + 4, bx + bw - 4, 8):
                 if next(rnd) % 7 == 0:
                     cv.rect(wx, wy, 3, 4, YELLOW)
-                elif next(rnd) % 11 == 0:
-                    cv.rect(wx, wy, 3, 4, DSLATE)
-    # neon signs
-    for (nx, ny, nw, nh) in ((120, 230, 30, 14), (330, 190, 22, 26), (520, 260, 36, 12)):
-        cv.rect(nx, ny, nw, nh, RED)
-        cv.rect(nx + 2, ny + 2, nw - 4, nh - 4, OUTLINE)
-        cv.rect(nx + 4, ny + 4, nw - 8, nh - 8, RED)
-        cv.set(nx + 5, ny + 5, ORANGE)
-    # street
-    cv.rect(0, 396, 640, 4, DSLATE)
+    _empire_state(cv, 298)
+
+    # foreground tenement row: (x, w, sign, sign color, awning color, brick, roof y)
+    shops = [
+        (0,   92, "McSORLEY'S", YELLOW, GREEN,  NAVY,   160),
+        (92,  84, "VESELKA",    CYAN,   BLUE,   DSLATE, 178),
+        (176, 96, "JOE'S PIZZA", ORANGE, RED,   PURPLE, 152),
+        (272, 80, "ST MARKS",   GREEN,  TEAL,   NAVY,   186),
+        (352, 88, "COYOTE UGLY", RED,   PURPLE, DSLATE, 168),
+        (440, 76, "BODEGA",     WHITE,  GREEN,  PURPLE, 192),
+        (516, 124, "RAY'S CANDY", ORANGE, RED,  NAVY,   172),
+    ]
+    rnd = lcg(77)
+    for (sx, sw, name, scol, acol, brick, roof) in shops:
+        cv.rect(sx, roof, sw, 396 - roof, brick)
+        cv.hline(sx, roof, sw, OUTLINE)
+        cv.hline(sx, roof + 1, sw, SLATE)           # parapet
+        if next(rnd) % 2 == 0:                       # rooftop water tank
+            tx = sx + sw // 2 - 7
+            cv.rect(tx, roof - 16, 14, 16, DSLATE)
+            cv.rect(tx + 2, roof - 20, 10, 4, OUTLINE)
+            cv.vline(tx + 3, roof - 16, 16, OUTLINE)
+            cv.vline(tx + 10, roof - 16, 16, OUTLINE)
+        # upper-story windows
+        for wy in range(roof + 8, 272, 16):
+            for wx in range(sx + 6, sx + sw - 8, 13):
+                lit = next(rnd) % 4 == 0
+                cv.rect(wx, wy, 7, 10, OUTLINE)
+                cv.rect(wx + 1, wy + 1, 5, 8, YELLOW if lit else DSLATE)
+                if lit:
+                    cv.hline(wx + 1, wy + 5, 5, ORANGE)
+        if next(rnd) % 2 == 0:
+            _fire_escape(cv, sx + sw // 2 - 7, roof + 6, 270)
+        # sign band with a thin neon border
+        sy = 282
+        cv.rect(sx + 3, sy, sw - 6, 16, OUTLINE)
+        cv.rect(sx + 4, sy + 1, sw - 8, 14, DSLATE)
+        cv.rect(sx + 5, sy + 2, sw - 10, 12, OUTLINE)
+        tw = text_width(name, 2)
+        draw_text(cv, sx + (sw - tw) // 2, sy + 3, name, scol, 2)
+        # awning with scalloped edge
+        cv.rect(sx + 4, 300, sw - 8, 10, acol)
+        cv.hline(sx + 4, 300, sw - 8, OUTLINE)
+        for ax in range(sx + 4, sx + sw - 4, 6):
+            cv.rect(ax, 307, 3, 3, WHITE)
+        cv.hline(sx + 4, 310, sw - 8, OUTLINE)
+        # glowing storefront window + door
+        cv.rect(sx + 6, 314, sw - 26, 58, OUTLINE)
+        cv.rect(sx + 7, 315, sw - 28, 56, YELLOW)
+        cv.rect(sx + 9, 318, sw - 32, 50, ORANGE)
+        # patrons silhouetted at the bar
+        for px in range(sx + 12, sx + sw - 28, 14):
+            cv.rect(px, 340, 6, 6, OUTLINE)          # head
+            cv.rect(px - 1, 346, 8, 22, OUTLINE)     # shoulders
+        cv.hline(sx + 9, 358, sw - 32, OUTLINE)      # bar counter
+        cv.rect(sx + sw - 18, 318, 12, 54, OUTLINE)  # door
+        cv.rect(sx + sw - 17, 319, 10, 52, DSLATE)
+        cv.set(sx + sw - 9, 344, YELLOW)             # knob
+    _sidewalk(cv)
     return cv
 
 
+def _bare_tree(cv, x, y, h, col):
+    """Leafless tree silhouette: trunk + forking branches."""
+    cv.rect(x, y, 3, h, col)
+    for i, (dx, dy, ln) in enumerate(((-1, 4, 10), (1, 8, 12), (-1, 13, 9),
+                                      (1, 17, 8), (-1, 21, 6))):
+        if dy > h - 4:
+            break
+        for j in range(ln):
+            cv.set(x + 1 + dx * (j // 2 + 1), y + dy - j, col)
+
+
+def _the_met(cv, x, w):
+    """The Met Fifth Avenue: steps, columns, arches, red banners."""
+    base = 380
+    cv.rect(x, 200, w, base - 200, GRAY)
+    cv.hline(x, 200, w, WHITE)
+    cv.hline(x, 201, w, SLATE)
+    # architrave with the name
+    cv.rect(x + 4, 210, w - 8, 22, SLATE)
+    cv.hline(x + 4, 210, w - 8, OUTLINE)
+    cv.hline(x + 4, 231, w - 8, OUTLINE)
+    tw = text_width("THE MET", 2)
+    draw_text(cv, x + (w - tw) // 2, 216, "THE MET", WHITE, 2)
+    # columns + arched bays + hanging banners
+    ncol = 5
+    span = (w - 16) // ncol
+    for i in range(ncol + 1):
+        cx = x + 8 + i * span
+        cv.rect(cx, 232, 5, 116, WHITE)
+        cv.vline(cx, 232, 116, SLATE)
+        cv.vline(cx + 4, 232, 116, DSLATE)
+        cv.rect(cx - 1, 344, 7, 6, SLATE)
+    for i in range(ncol):
+        ax = x + 8 + i * span + 5
+        aw = span - 5
+        cv.rect(ax + 2, 250, aw - 4, 98, DSLATE)
+        cv.hline(ax + 3, 250, aw - 6, OUTLINE)
+        if i % 2 == 0:                                # red banner in the bay
+            bx = ax + aw // 2 - 5
+            cv.rect(bx, 236, 10, 44, RED)
+            cv.rect(bx, 236, 10, 1, OUTLINE)
+            cv.vline(bx, 236, 44, OUTLINE)
+            cv.vline(bx + 9, 236, 44, OUTLINE)
+            for k, ch in enumerate("MET"):
+                draw_text(cv, bx + 3, 240 + k * 12, ch, WHITE, 1)
+    # the famous steps
+    for s in range(4):
+        cv.rect(x - 2 + s, 350 + s * 8, w + 4 - 2 * s, 8, GRAY if s % 2 else SLATE)
+        cv.hline(x - 2 + s, 350 + s * 8, w + 4 - 2 * s, WHITE)
+
+
+def _park_wall(cv, x, w):
+    """Central Park edge: stone wall, bare spring-of-2020 trees, sign."""
+    for tx, th in ((x + 10, 120), (x + 38, 150), (x + 66, 110)):
+        _bare_tree(cv, tx, 350 - th, th, DSLATE)
+        _bare_tree(cv, tx + 12, 370 - th, th - 30, OUTLINE)
+    cv.rect(x, 350, w, 30, SLATE)
+    rnd = lcg(31)
+    for wy in range(350, 378, 7):
+        for wx in range(x + (wy // 7) % 5, x + w - 4, 9):
+            cv.rect(wx, wy, 8, 6, DSLATE if next(rnd) % 3 else SLATE)
+            cv.hline(wx, wy, 8, GRAY)
+    cv.hline(x, 350, w, GRAY)
+    # park sign
+    cv.rect(x + 16, 320, 56, 18, GREEN)
+    cv.rect(x + 17, 321, 54, 16, OUTLINE)
+    draw_text(cv, x + 20, 323, "CENTRAL", WHITE, 1)
+    draw_text(cv, x + 28, 330, "PARK", WHITE, 1)
+    cv.vline(x + 42, 338, 42, OUTLINE)
+
+
+def _prewar(cv, x, w):
+    """Fifth Ave pre-war co-op: limestone, regular windows, doorman canopy."""
+    cv.rect(x, 140, w, 240, SLATE)
+    cv.hline(x, 140, w, GRAY)
+    cv.hline(x, 141, w, WHITE)
+    rnd = lcg(12)
+    for wy in range(150, 320, 18):
+        for wx in range(x + 6, x + w - 9, 14):
+            cv.rect(wx, wy, 8, 11, OUTLINE)
+            cv.rect(wx + 1, wy + 1, 6, 9, DSLATE if next(rnd) % 9 else YELLOW)
+            cv.hline(wx, wy + 5, 8, SLATE)
+    # the Carlyle's canopy out to the curb
+    cv.rect(x + 18, 330, w - 36, 12, TEAL)
+    cv.hline(x + 18, 330, w - 36, OUTLINE)
+    cv.hline(x + 18, 341, w - 36, OUTLINE)
+    tw = text_width("CARLYLE", 1)
+    draw_text(cv, x + (w - tw) // 2, 333, "CARLYLE", WHITE, 1)
+    cv.vline(x + 20, 342, 38, OUTLINE)
+    cv.vline(x + w - 21, 342, 38, OUTLINE)
+    # door + Bemelmans plaque
+    cv.rect(x + w // 2 - 8, 344, 16, 36, OUTLINE)
+    cv.rect(x + w // 2 - 7, 345, 14, 35, DSLATE)
+    cv.rect(x + 24, 348, 40, 9, OUTLINE)
+    draw_text(cv, x + 26, 350, "BEMELMANS", GRAY, 1)
+
+
+def _guggenheim(cv, x, w):
+    """The Guggenheim's upside-down wedding cake, shut tight."""
+    cv.rect(x, 330, w, 50, GRAY)
+    cv.hline(x, 330, w, WHITE)
+    tw = text_width("GUGGENHEIM", 1)
+    draw_text(cv, x + (w - tw) // 2, 336, "GUGGENHEIM", DSLATE, 1)
+    cv.rect(x + w // 2 - 9, 350, 18, 30, DSLATE)     # dark entry
+    widths = (52, 62, 72, 82)
+    for i, dw in enumerate(widths):
+        dy = 318 - i * 13
+        dx = x + (w - dw) // 2
+        cv.rect(dx, dy, dw, 13, WHITE)
+        cv.hline(dx, dy, dw, GRAY)
+        cv.hline(dx + 1, dy + 12, dw - 2, SLATE)
+        cv.set(dx, dy, CLEAR); cv.set(dx + dw - 1, dy, CLEAR)
+        cv.set(dx, dy + 12, CLEAR); cv.set(dx + dw - 1, dy + 12, CLEAR)
+
+
+def _shuttered_shop(cv, x, w, name, scol):
+    """UES storefront with the gate rolled down and a CLOSED sign."""
+    cv.rect(x, 230, w, 150, DSLATE)
+    cv.hline(x, 230, w, SLATE)
+    rnd = lcg(x)
+    for wy in range(238, 280, 16):
+        for wx in range(x + 6, x + w - 8, 13):
+            cv.rect(wx, wy, 7, 10, OUTLINE)
+            cv.rect(wx + 1, wy + 1, 5, 8, OUTLINE if next(rnd) % 7 else DSLATE)
+    cv.rect(x + 3, 288, w - 6, 14, OUTLINE)
+    cv.rect(x + 4, 289, w - 8, 12, DSLATE)
+    tw = text_width(name, 2)
+    draw_text(cv, x + (w - tw) // 2, 290, name, scol, 2)
+    # roll-down security gate
+    cv.rect(x + 5, 304, w - 10, 70, GRAY)
+    for gy in range(306, 372, 4):
+        cv.hline(x + 5, gy, w - 10, SLATE)
+    cv.rect(x + 5, 304, w - 10, 1, OUTLINE)
+    cv.rect(x + 5, 373, w - 10, 1, OUTLINE)
+    # taped-up CLOSED sign
+    bx = x + w // 2 - 17
+    cv.rect(bx, 330, 34, 11, WHITE)
+    cv.rect(bx, 330, 34, 1, GRAY)
+    draw_text(cv, bx + 3, 333, "CLOSED", RED, 1)
+
+
 def make_bg_covid():
+    """Upper East Side, spring 2020: the Met and the Guggenheim deserted,
+    the Carlyle dark, every shop gate down."""
     cv = Canvas(640, 400, OUTLINE)
-    # pale sky-glow band at horizon
-    cv.rect(0, 180, 640, 30, DSLATE)
-    cv.rect(0, 210, 640, 26, SLATE)
-    cv.rect(0, 236, 640, 14, CYAN)
+    # pale dawn glow on the horizon
+    cv.rect(0, 120, 640, 28, DSLATE)
+    cv.rect(0, 148, 640, 18, SLATE)
+    cv.rect(0, 166, 640, 8, CYAN)
+    # dead skyline behind everything
     rnd = lcg(4242)
     for i, (bx, bw, bh) in enumerate(skyline_buildings(13)):
-        top = 400 - bh
+        top = 290 - bh // 2
         col = DSLATE if i % 2 == 0 else SLATE
-        cv.rect(bx, top, bw, bh, col)
+        cv.rect(bx, top, bw, 400 - top, col)
         cv.hline(bx, top, bw, OUTLINE)
-        # almost no lit windows
-        for wy in range(top + 8, 380, 14):
+        for wy in range(top + 8, 220, 14):
             for wx in range(bx + 5, bx + bw - 5, 10):
                 if next(rnd) % 29 == 0:
                     cv.rect(wx, wy, 3, 4, YELLOW)
                 elif next(rnd) % 5 == 0:
                     cv.rect(wx, wy, 3, 4, OUTLINE)
-    # caution-yellow stripe at street level
-    cv.rect(0, 388, 640, 12, DSLATE)
+    _park_wall(cv, 0, 96)
+    _the_met(cv, 100, 184)
+    _prewar(cv, 290, 92)
+    _guggenheim(cv, 386, 92)
+    _shuttered_shop(cv, 482, 88, "DUANE READE", CYAN)
+    _shuttered_shop(cv, 570, 70, "ZITOMER", RED)
+    _sidewalk(cv)
+    # caution-yellow stripe across the empty street
     for x in range(640):
-        y = 390 + ((x // 4) % 4)
+        y = 394 + ((x // 4) % 3)
         cv.set(x, y, YELLOW)
-        cv.set(x, y + 1, YELLOW)
     return cv
 
 
@@ -1701,6 +2025,101 @@ def make_bg_queens():
         bump = (k * 37 % 5) * 3 + ((x % 14) in (0, 13) and 4 or 0)
         cv.rect(x, 352 + bump, 1, 400 - (352 + bump), OUTLINE)
     cv.rect(0, 372, 640, 28, OUTLINE)
+    return cv
+
+# ===========================================================================
+# NEAR PARALLAX LAYERS (640x400, transparent) — street furniture that slides
+# faster than the skyline so the city has depth. Props hug the bottom band.
+# ===========================================================================
+
+def _street_lamp(cv, x, lit):
+    cv.rect(x, 268, 3, 132, OUTLINE)
+    cv.rect(x - 5, 262, 13, 7, OUTLINE)
+    cv.rect(x - 1, 396, 5, 4, OUTLINE)
+    if lit:
+        cv.rect(x - 3, 264, 9, 4, YELLOW)
+        for (gx, gy) in ((-5, 270), (7, 270), (1, 258)):
+            cv.set(x + gx, gy, YELLOW)
+    else:
+        cv.rect(x - 3, 264, 9, 4, DSLATE)
+
+
+def _hydrant(cv, x):
+    cv.rect(x + 2, 376, 6, 4, OUTLINE)
+    cv.rect(x + 1, 380, 8, 16, RED)
+    cv.vline(x + 1, 380, 16, OUTLINE)
+    cv.vline(x + 8, 380, 16, OUTLINE)
+    cv.rect(x - 1, 384, 12, 3, OUTLINE)
+    cv.rect(x, 396, 10, 4, OUTLINE)
+
+
+def _trash_bags(cv, x):
+    for (dx, dy, w, h) in ((0, 382, 14, 18), (12, 388, 12, 12), (22, 384, 10, 16)):
+        cv.rect(x + dx, dy, w, h, OUTLINE)
+        cv.set(x + dx + 2, dy + 2, DSLATE)
+        cv.set(x + dx + w - 3, dy + 3, DSLATE)
+
+
+def _scaffold(cv, x, w):
+    cv.rect(x, 300, 3, 100, DSLATE)
+    cv.rect(x + w - 3, 300, 3, 100, DSLATE)
+    cv.rect(x - 4, 292, w + 8, 8, OUTLINE)
+    cv.hline(x - 4, 292, w + 8, SLATE)
+    for i in range(0, w - 6, 2):
+        cv.set(x + 3 + i, 398 - i % 14, DSLATE)  # cross-brace dashes
+    cv.rect(x + 8, 348, w - 16, 4, DSLATE)       # mid plank
+
+
+def _park_tree(cv, x, h):
+    cv.rect(x, 400 - h, 5, h, OUTLINE)
+    for (dx, dy, r) in ((-10, -h - 10, 14), (8, -h - 4, 12), (-2, -h - 18, 12)):
+        for yy in range(-r, r + 1):
+            for xx in range(-r, r + 1):
+                if xx * xx + yy * yy <= r * r:
+                    cv.set(x + 2 + dx + xx, 400 + dy + yy, OUTLINE)
+
+
+def make_bg_bar_near():
+    cv = Canvas(640, 400)
+    for x in (60, 250, 458, 610):
+        _street_lamp(cv, x, lit=True)
+    _hydrant(cv, 150)
+    _trash_bags(cv, 330)
+    _trash_bags(cv, 540)
+    # standpipe
+    cv.rect(400, 386, 4, 14, OUTLINE)
+    cv.rect(398, 384, 8, 3, DSLATE)
+    return cv
+
+
+def make_bg_covid_near():
+    cv = Canvas(640, 400)
+    for x in (90, 380, 600):
+        _street_lamp(cv, x, lit=False)
+    _scaffold(cv, 180, 130)
+    _hydrant(cv, 480)
+    # caution barrels
+    for bx in (260, 292):
+        cv.rect(bx, 380, 12, 20, ORANGE)
+        cv.vline(bx, 380, 20, OUTLINE)
+        cv.vline(bx + 11, 380, 20, OUTLINE)
+        cv.hline(bx, 386, 12, WHITE)
+        cv.hline(bx, 392, 12, WHITE)
+    return cv
+
+
+def make_bg_queens_near():
+    cv = Canvas(640, 400)
+    _park_tree(cv, 80, 90)
+    _park_tree(cv, 420, 110)
+    _park_tree(cv, 600, 80)
+    for x in (210, 320, 520):
+        _street_lamp(cv, x, lit=False)
+    # park bench
+    cv.rect(250, 380, 36, 3, OUTLINE)
+    cv.rect(250, 372, 36, 3, OUTLINE)
+    cv.vline(252, 372, 28, OUTLINE)
+    cv.vline(282, 372, 28, OUTLINE)
     return cv
 
 # ===========================================================================
@@ -1768,13 +2187,15 @@ def build_all():
 
     save("assets/sprites/linny_giraffe.png",
          sheet([S(f, 16, 40) for f in (GIRAFFE_IDLE, GIRAFFE_RUN1,
-                                       GIRAFFE_RUN2, GIRAFFE_JUMP)], 16, 40),
-         64, 40, 16, 40, ["idle", "run1", "run2", "jump"])
+                                       GIRAFFE_RUN2, GIRAFFE_JUMP,
+                                       GIRAFFE_KICK)], 16, 40),
+         80, 40, 16, 40, ["idle", "run1", "run2", "jump", "kick"])
 
     save("assets/sprites/linny_lizard.png",
          sheet([S(f, 24, 16) for f in (LIZARD_IDLE, LIZARD_RUN1, LIZARD_RUN2,
-                                       LIZARD_JUMP, LIZARD_CLIMB1, LIZARD_CLIMB2)], 24, 16),
-         144, 16, 24, 16, ["idle", "run1", "run2", "jump", "climb1", "climb2"])
+                                       LIZARD_JUMP, LIZARD_CLIMB1, LIZARD_CLIMB2,
+                                       LIZARD_LICK)], 24, 16),
+         168, 16, 24, 16, ["idle", "run1", "run2", "jump", "climb1", "climb2", "lick"])
 
     save("assets/sprites/linny_hangry.png",
          sheet([S(f, 16, 24) for f in (HANGRY_IDLE, HANGRY_RUN1,
@@ -1883,6 +2304,13 @@ def build_all():
          640, 400, 640, 400, ["bg"])
     save("assets/sprites/bg_queens.png", make_bg_queens(),
          640, 400, 640, 400, ["bg"])
+
+    save("assets/sprites/bg_bar_near.png", make_bg_bar_near(),
+         640, 400, 640, 400, ["near"])
+    save("assets/sprites/bg_covid_near.png", make_bg_covid_near(),
+         640, 400, 640, 400, ["near"])
+    save("assets/sprites/bg_queens_near.png", make_bg_queens_near(),
+         640, 400, 640, 400, ["near"])
 
     save("icon.png", make_icon(), 128, 128, 128, 128, ["icon"])
 

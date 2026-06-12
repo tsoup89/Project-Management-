@@ -12,14 +12,17 @@ in the exact order listed below. Humans face RIGHT in all frames (flip with
 | File | Sheet size | Frame size | Frames (in order) |
 |---|---|---|---|
 | `linny.png` | 96x24 | 16x24 | idle, run1, run2, jump, slide, hurt |
-| `linny_giraffe.png` | 64x40 | 16x40 | idle, run1, run2, jump |
-| `linny_lizard.png` | 144x16 | 24x16 | idle, run1, run2, jump, climb1, climb2 |
+| `linny_giraffe.png` | 80x40 | 16x40 | idle, run1, run2, jump, kick |
+| `linny_lizard.png` | 168x16 | 24x16 | idle, run1, run2, jump, climb1, climb2, lick |
 | `linny_hangry.png` | 64x24 | 16x24 | idle, run1, run2, jump |
 | `tom.png` | 96x24 | 16x24 | idle, run1, run2, jump, kneel, wave |
 
 Notes:
 - `linny.png`: run1/run2 alternate legs; jump = legs tucked; slide = gripping
   pole (pole drawn at right edge of frame); hurt = red X eyes.
+- `linny_giraffe.png`: kick = front leg snapped out horizontally.
+- `linny_lizard.png`: lick = mouth open, tongue stub out front (the full
+  tongue is a runtime Line2D drawn by player.gd).
 - `linny_hangry.png`: red-tinted clothes, hair flying upward, V-brow, teeth.
 - `tom.png`: kneel = on one knee holding ring with `#73eff7` sparkle;
   wave = one arm up.
@@ -79,9 +82,15 @@ Files: `tileset_bar.png`, `tileset_covid.png`, `tileset_queens.png`.
 
 | File | Description |
 |---|---|
-| `bg_bar.png` | Night NYC skyline: `#1a1c2c` sky, stars, `#29366f` buildings, sparse lit windows, 3 neon signs |
-| `bg_covid.png` | Desaturated skyline, pale `#73eff7` horizon glow, almost no lit windows, caution-yellow street stripe |
+| `bg_bar.png` | East Village at night: tenement row with fire escapes, glowing storefronts + patron silhouettes, named signs (McSorley's, Veselka, Joe's Pizza, St Marks, Coyote Ugly, Bodega, Ray's Candy), Empire State Building behind |
+| `bg_covid.png` | Upper East Side in lockdown: Central Park wall + bare trees, the Met (steps, columns, red MET banners), the Carlyle/Bemelmans, the Guggenheim, shuttered shops (Duane Reade, Zitomer) with CLOSED signs, caution-yellow street stripe |
 | `bg_queens.png` | Sunset bands (`#5d275d` → `#b13e53` → `#ef7d57` → `#ffcd75`), Queensboro bridge X-truss silhouette, tree line |
+| `bg_bar_near.png` | Near parallax props (transparent): lit street lamps, hydrant, trash bags, standpipe |
+| `bg_covid_near.png` | Near parallax props (transparent): dark lamps, scaffolding, caution barrels, hydrant |
+| `bg_queens_near.png` | Near parallax props (transparent): park trees, lamps, a bench |
+
+Background signage uses the 5px-tall pixel font in `tools/generate_sprites.py`
+(`FONT` / `draw_text`).
 
 ## Icon
 

@@ -131,6 +131,26 @@ func squish_and_die() -> void:
 	tw.tween_callback(queue_free)
 
 
+## Hit by a form attack (giraffe kick / lizard tongue). Default: launched
+## flying. The boss overrides this to take normal boss damage instead.
+func attacked(from_pos: Vector2) -> void:
+	if dead:
+		return
+	dead = true
+	GameState.add_score(150)
+	_disable_collision()
+	var dir := signf(global_position.x - from_pos.x)
+	if dir == 0.0:
+		dir = 1.0
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(self, "global_position",
+			global_position + Vector2(dir * 44.0, -34.0), 0.4)
+	tw.tween_property(sprite, "rotation", dir * TAU, 0.4)
+	tw.tween_property(sprite, "modulate:a", 0.0, 0.4)
+	tw.chain().tween_callback(queue_free)
+
+
 ## Instant kill while Linny is in HANGRY MODE: pop, fade, gone.
 func hangry_killed() -> void:
 	if dead:

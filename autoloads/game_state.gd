@@ -93,6 +93,7 @@ func _setup_input() -> void:
 	_action("move_down", [_key(KEY_S), _key(KEY_DOWN), _btn(JOY_BUTTON_DPAD_DOWN), _axis(JOY_AXIS_LEFT_Y, 1.0)])
 	_action("jump", [_key(KEY_SPACE), _key(KEY_Z), _btn(JOY_BUTTON_A)])
 	_action("run", [_key(KEY_SHIFT), _key(KEY_X), _btn(JOY_BUTTON_X), _btn(JOY_BUTTON_B)])
+	_action("attack", [_key(KEY_C), _key(KEY_F), _btn(JOY_BUTTON_Y)])
 	_action("pause", [_key(KEY_ESCAPE), _btn(JOY_BUTTON_START)])
 
 

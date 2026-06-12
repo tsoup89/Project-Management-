@@ -202,7 +202,7 @@ def level3():
     lv.put(38, 14, "g")
     lv.put(41, 17, "e")
     lv.ground(48, 60, 16)
-    lv.put(50, 13, "!")
+    lv.put(50, 13, "?")                  # (the level's one ! comes later, pre-proposal)
     lv.put(54, 12, "g")
     lv.blocks(56, 58, 13, 15, "B")       # rooftop water tower, very smashable
 
